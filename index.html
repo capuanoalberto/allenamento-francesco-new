@@ -137,17 +137,24 @@ var STRETCH=[
  {name:'Rock back',serie:'2 x max, in secondi',v:2},
  {name:'Equilibrio su una gamba',serie:'2 x 45" per lato, disco da 5 kg',t:45}
 ];
+var STRETCH1=[STRETCH[0],STRETCH[1],
+ {name:'Rock back',serie:'2 x 10'},
+ {name:'Equilibrio a occhi chiusi',serie:"1' per gamba, senza peso",t:60}
+];
+function stretch(day){return day===1?STRETCH1:STRETCH}
+/* pair: superserie, ogni serie ha una riga per la gamba destra (D) e una per la sinistra (S) */
+function pair(p,serie,note){p.pair=1;p.serie=serie;p.note=note+(p.note?' '+p.note:'');return p}
 function R(name,serie,n,r,short,note,rec){return {name:name,serie:serie,n:n,r:r,u:'rip',w:1,rec:rec||60,short:short||name,note:note||''}}
 function S(name,n,w,rec){return {name:name,serie:n+' x max',n:n,r:'',u:'sec',w:w,up:1,rec:rec,short:name,note:''}}
 function C(name){return {name:name,serie:"10'",n:1,r:'10',u:'min',w:0,rec:null,short:name,note:''}}
 var DAYS={
-1:{sum:'Addome, squat, leg extension, lat machine, panca piana, alzate laterali, scale',ex:[
+1:{sum:'Addome, squat, leg extension, lat machine, chest press, alzate laterali, scale',ex:[
  S('Plank',3,0,30),
  R('Crunch','3 x 15',3,'15','','',30),
  R('Squat con manubrio','3 x 8-10',3,'8','Squat'),
- R('Leg extension a una gamba','3 x 10',3,'10','Leg extension',LIGHT+' Serve prima l\'ok dell\'ortopedico.'),
+ pair(R('Leg extension a una gamba','',3,'10','Leg extension',LIGHT+' Serve prima l\'ok dell\'ortopedico.'),'3 x 10 + 10','Superserie: destra e subito sinistra, poi recupero.'),
  R('Lat machine presa media','3 x 8-10',3,'8','Lat machine'),
- R('Panca piana','3 x 8-10',3,'8','Panca'),
+ R('Chest press','3 x 8-10',3,'8'),
  R('Alzate laterali in piedi','3 x 8-10',3,'8','Alzate'),
  C('Macchina scale')]},
 2:{sum:'Dead bug, leg curl, stacco rumeno, panca inclinata, shoulder press, bicipiti, french press, tapis roulant',ex:[
@@ -210,7 +217,7 @@ function clean(s){
   return {day:[1,2,3].indexOf(+s.day)<0?0:+s.day,start:new Date(s.start).toISOString(),open:s.open==null?undefined:+s.open,
     st:Array.isArray(s.st)?s.st.map(function(x){return {name:str(x.name),serie:str(x.serie),done:!!x.done,v:Array.isArray(x.v)?x.v.map(str):undefined}}):undefined,
     ex:s.ex.map(function(e){return {name:str(e.name),serie:str(e.serie),u:['sec','min'].indexOf(e.u)<0?'rip':e.u,rec:e.rec==null||isNaN(e.rec)?null:+e.rec,note:str(e.note),
-      sets:(Array.isArray(e.sets)?e.sets:[]).map(function(x){return {r:str(x.r),w:str(x.w),d:x.d==null||isNaN(x.d)?null:+x.d}})}})};
+      sets:(Array.isArray(e.sets)?e.sets:[]).map(function(x){return {r:str(x.r),w:str(x.w),d:x.d==null||isNaN(x.d)?null:+x.d,side:x.side==='D'||x.side==='S'?x.side:undefined}})}})};
 }
 function merge(list){
   var have={};DB.hist.forEach(function(s){have[s.start]=1});var n=0;
@@ -239,6 +246,9 @@ function long(iso){var y=new Date(iso).getFullYear()!==new Date().getFullYear();
 function cap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
 function cnt(s){var t=0,d=0;s.ex.forEach(function(e){t+=e.sets.length;d+=e.sets.filter(isDone).length});return {t:t,d:d}}
 function isDone(x){return x.d!=null}
+function sided(e){return e.sets.some(function(x){return x.side})}
+function setLab(e,j){var x=e.sets[j];return x.side?(j>>1)+1+x.side:'S'+(j+1)}
+function setName(e,j){var x=e.sets[j];return x.side?(j>>1)+1+(x.side==='D'?' destra':' sinistra'):String(j+1)}
 function full(e){return e.sets.length>0&&e.sets.every(isDone)}
 function touched(s){return s.ex.some(function(e){return e.note||e.sets.some(isDone)})||(s.st||[]).some(function(x){return x.done||(x.v||[]).some(Boolean)})}
 function dayName(s){return s.day?'Giorno '+s.day:'Scheda precedente'}
@@ -252,6 +262,9 @@ function lastEx(day,name){
   return a?{s:a,e:f(a)}:null;
 }
 function detail(e){
+  if(sided(e)&&e.sets.some(isDone))return ['D','S'].map(function(k){
+    return (k==='D'?'Destra: ':'Sinistra: ')+detail({u:e.u,sets:e.sets.filter(function(x){return x.side===k}).map(function(x){return {r:x.r,w:x.w,d:x.d}})}).toLowerCase();
+  }).join('. ');
   var d=e.sets.filter(isDone);if(!d.length)return 'Non svolto';
   var q=e.u==='sec'?'"':e.u==='min'?"'":'',w=d.map(function(x){return x.w}),same=w.every(function(x){return x===w[0]});
   var rr=function(x){return x.r?x.r+q:'—'};
@@ -261,7 +274,7 @@ function detail(e){
 function maxW(e){var m=null;e.sets.filter(isDone).forEach(function(x){var v=num(x.w);if(v!=null&&(m==null||v>m))m=v});return m}
 function totR(e){return e.sets.filter(isDone).reduce(function(a,x){return a+(num(x.r)||0)},0)}
 function delta(e,p){
-  if(!p||!e.sets.some(isDone)||!p.sets.some(isDone))return '';
+  if(!p||!e.sets.some(isDone)||!p.sets.some(isDone)||sided(e)!==sided(p))return '';
   var a=maxW(e)||0,b=maxW(p)||0,v=a-b,t=' kg';
   if(!v){v=totR(e)-totR(p);t=e.u==='sec'?'"':e.u==='min'?' min':' rip.'}
   if(!v)return '<span class="eq">uguale</span>';
@@ -307,10 +320,15 @@ function start(d){
     return;
   }
   DB.cur={day:d,start:new Date().toISOString(),open:-1,
-    st:STRETCH.map(function(x){return {name:x.name,serie:x.serie,done:false,v:x.v?['','']:undefined}}),
+    st:stretch(d).map(function(x){return {name:x.name,serie:x.serie,done:false,v:x.v?['','']:undefined}}),
     ex:DAYS[d].ex.map(function(p){
       var l=lastEx(d,p.name),e=l&&l.e,n=e?e.sets.length:p.n,sets=[];
-      for(var j=0;j<n;j++){var x=e&&e.sets[j];sets.push({r:p.up?'':x&&x.r?x.r:p.r,w:x?x.w:'',d:null})}
+      var was=e&&sided(e);
+      if(p.pair)n=was?n:n*2;
+      for(var j=0;j<n;j++){
+        var x=e&&(p.pair&&!was?e.sets[j>>1]:e.sets[j]);
+        sets.push({r:p.up?'':x&&x.r?x.r:p.r,w:x?x.w:'',d:null,side:p.pair?(j%2?'S':'D'):undefined});
+      }
       return {name:p.name,serie:p.serie,u:p.u,rec:e&&e.rec!=null?e.rec:p.rec,note:'',sets:sets};
     })};
   save();go('allenamento');
@@ -324,7 +342,7 @@ function workout(){
   var item=function(i,n,t,r,ok,op){return '<button class="item" data-a="open" data-i="'+i+'" aria-expanded="'+op+'"><span class="n">'+(ok?ic('K'):n)+'</span>'+(op?'<h2 class="grow">'+esc(t)+'</h2>':'<span class="grow">'+esc(t)+'</span>')+'<span class="mu">'+esc(r)+'</span>'+ic(op?'U':'D',18)+'</button>'};
   h+=(so?'<section class="open" id="open">':'')+item(-1,'',so?'Stretching':'Stretching iniziale',sd+' di '+s.st.length,sd===s.st.length,so);
   if(so)h+=s.st.map(function(x,k){
-    var q=STRETCH.filter(function(y){return y.name===x.name})[0]||{};
+    var q=stretch(s.day).filter(function(y){return y.name===x.name})[0]||{};
     return '<div class="st"><button class="chk" data-a="chk" data-k="'+k+'" aria-pressed="'+x.done+'" aria-label="'+esc(x.name)+' fatto"><i>'+(x.done?ic('K',20):'')+'</i></button><div><b>'+esc(x.name)+'</b><div class="mu">'+esc(x.serie)+'</div></div>'+
       (q.t?'<button class="play" data-a="stt" data-t="'+q.t+'" data-k="'+k+'" aria-label="Avvia '+q.t+' secondi">'+ic('P',20)+'</button>':'<span></span>')+
       (x.v?'<div class="two">'+x.v.map(function(v,j){return field('v',j,v,'sec','Rock back, secondi serie '+(j+1)).replace('data-f','data-k="'+k+'" data-f')+'<button class="play" data-a="stup" data-k="'+k+'" data-j="'+j+'" aria-label="Cronometro serie '+(j+1)+'">'+ic('P',20)+'</button>'}).join('')+'</div>':'')+'</div>';
@@ -336,14 +354,14 @@ function workout(){
     h+='<section class="open" id="open" data-i="'+i+'">'+item(i,i+1,e.name,e.serie,ok,true)+(p.note?'<p class="mu">'+esc(p.note)+'</p>':'');
     h+=e.sets.map(function(x,j){
       var ls=l&&l.e.sets[j];
-      return '<div class="set'+(timed?(p.w?' t4':' t3'):'')+'"><span>S'+(j+1)+'</span>'+
-        field('r',j,x.r,unit(e.u),(timed?'Durata':'Ripetizioni')+' serie '+(j+1),p.up&&ls?ls.r:'')+
-        (p.w?field('w',j,x.w,'kg','Peso serie '+(j+1)):'')+
+      return '<div class="set'+(timed?(p.w?' t4':' t3'):'')+'"><span>'+setLab(e,j)+'</span>'+
+        field('r',j,x.r,unit(e.u),(timed?'Durata':'Ripetizioni')+' serie '+setName(e,j),p.up&&ls?ls.r:'')+
+        (p.w?field('w',j,x.w,'kg','Peso serie '+setName(e,j)):'')+
         (timed?'<button class="play" data-a="work" data-j="'+j+'" aria-label="'+(p.up?'Cronometro':'Timer')+' serie '+(j+1)+'">'+ic('P',20)+'</button>':'')+
-        '<button class="vote'+vc(x.d)+'" data-a="vote" data-j="'+j+'" aria-label="Difficoltà serie '+(j+1)+(x.d!=null?', '+fmt(x.d):'')+'">'+(x.d==null?'Difficoltà':fmt(x.d))+'</button></div>';
+        '<button class="vote'+vc(x.d)+'" data-a="vote" data-j="'+j+'" aria-label="Difficoltà serie '+setName(e,j)+(x.d!=null?', '+fmt(x.d):'')+'">'+(x.d==null?'Difficoltà':fmt(x.d))+'</button></div>';
     }).join('');
     if(l)h+='<p class="mu">'+cap(long(l.s.start))+': '+esc(detail(l.e))+(l.e.note?'<br>Nota: '+esc(l.e.note):'')+'</p>';
-    h+='<div class="row"><button class="line" data-a="add">+ serie</button>'+(e.sets.length>1?'<button class="line" data-a="rm">− serie</button>':'')+'</div>'+
+    h+='<div class="row"><button class="line" data-a="add">+ serie</button>'+(e.sets.length>(sided(e)?2:1)?'<button class="line" data-a="rm">− serie</button>':'')+'</div>'+
       (e.u==='min'?'':'<div class="rec"><label for="rec">Recupero</label><div class="f"><input id="rec" inputmode="numeric" data-f="rec" value="'+(e.rec==null?'':e.rec)+'" placeholder="—"><span>sec</span></div><button class="play" data-a="rest" aria-label="Avvia recupero">'+ic('P',20)+'</button></div>')+
       '<textarea id="note" rows="1" data-f="note" aria-label="Le tue note" placeholder="Note, per esempio un fastidio al ginocchio">'+esc(e.note)+'</textarea></section>';
   });
@@ -376,8 +394,8 @@ root.addEventListener('click',function(ev){
   else if(a==='stt')timer({kind:'work',sec:+b.dataset.t,lbl:'Equilibrio'});
   else if(a==='stup')timer({kind:'up',lbl:s.st[k].name,done:function(n){s.st[k].v[j]=String(n)}});
   else if(a==='vote')vote(s.open,j);
-  else if(a==='add'){var l=e.sets[e.sets.length-1];e.sets.push({r:e.u==='sec'?'':l.r,w:l.w,d:null});save();render()}
-  else if(a==='rm'){if(isDone(e.sets[e.sets.length-1]))sheet('<h3>Togliere l\'ultima serie?</h3><p>È già registrata: togliendola perdi i suoi dati.</p><button class="main" data-m="rm">Togli la serie</button><button class="line" data-m="close">Annulla</button>');else{e.sets.pop();save();render()}}
+  else if(a==='add'){var l=e.sets[e.sets.length-1];(l.side?['D','S']:[undefined]).forEach(function(k){e.sets.push({r:e.u==='sec'?'':l.r,w:l.w,d:null,side:k})});save();render()}
+  else if(a==='rm'){if(e.sets.slice(sided(e)?-2:-1).some(isDone))sheet('<h3>Togliere l\'ultima serie?</h3><p>È già registrata: togliendola perdi i suoi dati.</p><button class="main" data-m="rm">Togli la serie</button><button class="line" data-m="close">Annulla</button>');else{dropSet(e);save();render()}}
   else if(a==='rest'){if(e.rec)timer({kind:'rec',sec:e.rec,lbl:'Recupero'})}
   else if(a==='work'){
     var p=plan(s.day,e.name)||{};
@@ -391,6 +409,7 @@ root.addEventListener('click',function(ev){
   else if(a==='backup')backup();
   else if(a==='restore')$('file').click();
 });
+function dropSet(e){e.sets.length-=sided(e)?2:1}
 function nextOpen(i){
   var ex=DB.cur.ex,k;
   for(k=i+1;k<ex.length;k++)if(!full(ex[k]))return k;
@@ -399,7 +418,7 @@ function nextOpen(i){
 }
 function vote(i,j){
   var e=DB.cur.ex[i],d=e.sets[j].d;
-  sheet('<h3>Serie '+(j+1)+', quanto è stata dura?</h3><p class="mu">'+esc(e.name)+'</p>'+LEVELS.map(function(l){return '<button class="lev'+vc(l[0])+'" data-m="vote" data-v="'+l[0]+'" data-i="'+i+'" data-j="'+j+'" aria-pressed="'+(d===l[0])+'"><b>'+fmt(l[0])+'</b><span>'+l[1]+'</span></button>'}).join('')+
+  sheet('<h3>Serie '+setName(e,j)+', quanto è stata dura?</h3><p class="mu">'+esc(e.name)+'</p>'+LEVELS.map(function(l){return '<button class="lev'+vc(l[0])+'" data-m="vote" data-v="'+l[0]+'" data-i="'+i+'" data-j="'+j+'" aria-pressed="'+(d===l[0])+'"><b>'+fmt(l[0])+'</b><span>'+l[1]+'</span></button>'}).join('')+
     '<div class="row">'+(d!=null?'<button class="line grow" data-m="vote" data-v="" data-i="'+i+'" data-j="'+j+'">Togli il voto</button>':'')+'<button class="line grow" data-m="close">Annulla</button></div>');
 }
 
@@ -439,7 +458,7 @@ function recap(s){
   s.ex.forEach(function(e,i){
     o+='\n*'+(i+1)+'. '+e.name+'*'+(e.serie?' ('+e.serie+')':'')+'\n';
     if(!e.sets.some(isDone))o+='   non svolto\n';
-    else e.sets.forEach(function(x,j){o+='   S'+(j+1)+': '+(isDone(x)?[x.r&&x.r+' '+unit(e.u),x.w&&x.w+' kg','diff. '+fmt(x.d)].filter(Boolean).join(' · '):'non fatta')+'\n'});
+    else e.sets.forEach(function(x,j){o+='   '+setLab(e,j)+': '+(isDone(x)?[x.r&&x.r+' '+unit(e.u),x.w&&x.w+' kg','diff. '+fmt(x.d)].filter(Boolean).join(' · '):'non fatta')+'\n'});
     if(e.note)o+='   Note: '+e.note.trim()+'\n';
   });
   return o.trim();
@@ -474,7 +493,7 @@ modal.addEventListener('click',function(ev){
   var m=b.dataset.m,s=DB.cur;
   if(m==='close')close();
   else if(m==='resume'){close();go('allenamento')}
-  else if(m==='rm'){s.ex[s.open].sets.pop();save();close();render()}
+  else if(m==='rm'){dropSet(s.ex[s.open]);save();close();render()}
   else if(m==='copy')copy(recap(s),$('smsg'));
   else if(m==='del'){DB.hist=DB.hist.filter(function(x){return x!==byId(b.dataset.t)});save();close();history.back()}
   else if(m==='drop')sheet('<h3>Eliminare questa seduta?</h3><p>Perdi quello che hai segnato oggi. Non si può annullare.</p><button class="main" data-m="drop2">Elimina</button><button class="line" data-m="close">Annulla</button>');
@@ -489,7 +508,7 @@ modal.addEventListener('click',function(ev){
     var f=full(e);
     if(v&&f)s.open=nextOpen(i);
     save();
-    if(v&&!f&&e.rec)timer({kind:'rec',sec:e.rec,lbl:'Recupero'});
+    if(v&&!f&&e.rec&&(!e.sets[j].side||isDone(e.sets[j^1])))timer({kind:'rec',sec:e.rec,lbl:'Recupero'});
     render();if(f)reveal();
   }
 });
