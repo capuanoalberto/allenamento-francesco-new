@@ -138,7 +138,7 @@ var STRETCH=[
  {name:'Equilibrio su una gamba',serie:'2 x 45" per lato, disco da 5 kg',t:45}
 ];
 var STRETCH1=[STRETCH[0],STRETCH[1],
- {name:'Rock back',serie:'2 x 10'},
+ {name:'Rock back',serie:'2 x 10',note:'Tieni la posizione per 5 secondi, poi risali.'},
  {name:'Equilibrio a occhi chiusi',serie:"1' per gamba, senza peso",t:60}
 ];
 function stretch(day){return day===1?STRETCH1:STRETCH}
@@ -343,7 +343,7 @@ function workout(){
   h+=(so?'<section class="open" id="open">':'')+item(-1,'',so?'Stretching':'Stretching iniziale',sd+' di '+s.st.length,sd===s.st.length,so);
   if(so)h+=s.st.map(function(x,k){
     var q=stretch(s.day).filter(function(y){return y.name===x.name})[0]||{};
-    return '<div class="st"><button class="chk" data-a="chk" data-k="'+k+'" aria-pressed="'+x.done+'" aria-label="'+esc(x.name)+' fatto"><i>'+(x.done?ic('K',20):'')+'</i></button><div><b>'+esc(x.name)+'</b><div class="mu">'+esc(x.serie)+'</div></div>'+
+    return '<div class="st"><button class="chk" data-a="chk" data-k="'+k+'" aria-pressed="'+x.done+'" aria-label="'+esc(x.name)+' fatto"><i>'+(x.done?ic('K',20):'')+'</i></button><div><b>'+esc(x.name)+'</b><div class="mu">'+esc(x.serie)+(q.note?'<br>'+esc(q.note):'')+'</div></div>'+
       (q.t?'<button class="play" data-a="stt" data-t="'+q.t+'" data-k="'+k+'" aria-label="Avvia '+q.t+' secondi">'+ic('P',20)+'</button>':'<span></span>')+
       (x.v?'<div class="two">'+x.v.map(function(v,j){return field('v',j,v,'sec','Rock back, secondi serie '+(j+1)).replace('data-f','data-k="'+k+'" data-f')+'<button class="play" data-a="stup" data-k="'+k+'" data-j="'+j+'" aria-label="Cronometro serie '+(j+1)+'">'+ic('P',20)+'</button>'}).join('')+'</div>':'')+'</div>';
   }).join('')+'</section>';
