@@ -141,14 +141,14 @@ function R(name,serie,n,r,short,note,rec){return {name:name,serie:serie,n:n,r:r,
 function S(name,n,w,rec){return {name:name,serie:n+' x max',n:n,r:'',u:'sec',w:w,up:1,rec:rec,short:name,note:''}}
 function C(name){return {name:name,serie:"10'",n:1,r:'10',u:'min',w:0,rec:null,short:name,note:''}}
 var DAYS={
-1:{sum:'Addome, squat, leg extension, panca piana, alzate laterali, lat machine, scale',ex:[
+1:{sum:'Addome, squat, leg extension, lat machine, panca piana, alzate laterali, scale',ex:[
  S('Plank',3,0,30),
  R('Crunch','3 x 15',3,'15','','',30),
  R('Squat con manubrio','3 x 8-10',3,'8','Squat'),
  R('Leg extension a una gamba','3 x 10',3,'10','Leg extension',LIGHT+' Serve prima l\'ok dell\'ortopedico.'),
+ R('Lat machine presa media','3 x 8-10',3,'8','Lat machine'),
  R('Panca piana','3 x 8-10',3,'8','Panca'),
  R('Alzate laterali in piedi','3 x 8-10',3,'8','Alzate'),
- R('Lat machine presa media','3 x 8-10',3,'8','Lat machine'),
  C('Macchina scale')]},
 2:{sum:'Dead bug, leg curl, stacco rumeno, panca inclinata, shoulder press, bicipiti, french press, tapis roulant',ex:[
  R('Dead bug','3 x 12-15 totali',3,'12','','',30),
